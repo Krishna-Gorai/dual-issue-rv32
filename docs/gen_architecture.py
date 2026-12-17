@@ -41,6 +41,12 @@ def text(x, y, s, size=12, weight="normal", fill=INK, anchor="start", family=FON
                % (x, y, family, size, weight, fill, anchor, st, t, esc(s)))
 
 
+def label(x, y, s, size=10, weight="bold", fill=INK, anchor="start"):
+    out.append('<text x="%g" y="%g" font-family="%s" font-size="%g" font-weight="%s" fill="%s" text-anchor="%s" '
+               'stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">%s</text>'
+               % (x, y, FONT, size, weight, fill, anchor, esc(s)))
+
+
 def wire(pts, color=LINE, arrow=True, dash=None, sw=1.8):
     d = "M " + " L ".join("%g %g" % p for p in pts)
     m = ' marker-end="url(#a-%s)"' % color.lstrip("#") if arrow else ""
@@ -149,16 +155,19 @@ for i, s in enumerate(["RAW / WAW in pair", "only one pipe A", "load-use", "swap
 wire([(474, 297), (474, 310)])
 
 block(408, 482, 132, 130, "Register file", ["32 × 32-bit", "4 read · 2 write", "write-through"])
-wire([(370, 392), (370, 532), (406, 532)])
-text(383, 470, "rs × 4", 10, fill=SUB, rotate=-90, anchor="middle")
+wire([(408, 290), (399, 290), (399, 532), (406, 532)])
+text(396, 500, "rs × 4", 9.5, fill=SUB, rotate=-90, anchor="middle")
 
 # bundle to the steering muxes
-wire([(540, 274), (556, 274), (556, 632)], arrow=False)
+wire([(342, 392), (342, 458), (556, 458)], arrow=False)
+dot(556, 458, LINE)
+wire([(556, 292), (556, 632)], arrow=False)
 wire([(540, 547), (556, 547)], arrow=False)
 dot(556, 547, LINE)
 for y in (292, 332, 592, 632):
     wire([(556, y), (567, y)])
-text(547, 450, "inst + operands", 10, fill=SUB, rotate=-90, anchor="middle")
+text(472, 453, "inst + pc  (slot 0, slot 1)", 9.5, fill=SUB, anchor="middle")
+text(565, 470, "operands", 9.5, fill=SUB, rotate=-90, anchor="middle")
 
 poly([(568, 267), (612, 282), (612, 342), (568, 357)], "#ffffff", BLUE)
 text(592, 317, "A", 14, "bold", BLUE, "middle")
@@ -167,6 +176,10 @@ text(592, 617, "B", 14, "bold", GREEN, "middle")
 for y, lab in ((292, "s0"), (332, "s1"), (592, "s0"), (632, "s1")):
     text(572, y + 3.5, lab, 8.5, fill=SUB, family=MONO)
 
+# load-use: the load in EX (pipe A, from the ID/EX register) feeds the issue logic
+wire([(632, 432), (548, 432), (548, 378), (542, 378)], ORANGE, dash="5 4", sw=1.6)
+text(594, 446, "ld in EX", 9, "bold", ORANGE)
+
 # swap select
 wire([(540, 404), (590, 404), (590, 352)], ORANGE, dash="5 4", sw=1.6)
 wire([(590, 404), (590, 572)], ORANGE, dash="5 4", sw=1.6)
@@ -174,7 +187,7 @@ text(597, 420, "swap", 10.5, "bold", ORANGE)
 
 # issue count -> next-PC
 wire([(474, 424), (474, 440), (140, 440), (140, 413)], ORANGE, dash="5 4", sw=1.6)
-text(160, 434, "issued 0 / 1 / 2  →  hold / +4 / +8", 10, fill=ORANGE)
+text(150, 434, "stall→hold · 1→+4 · 2 or empty→+8", 9.5, fill=ORANGE)
 
 # ID/EX
 wire([(612, 312), (630, 312)], BLUE)
@@ -189,10 +202,14 @@ wire([(648, 312), (682, 312)], BLUE)
 wire([(648, 612), (682, 612)], GREEN)
 
 block(740, 262, 100, 54, "ALU", ["pipe A"], stroke=BLUE)
-block(740, 336, 156, 68, "Branch unit", ["compare · target", "predict not-taken"], stroke=BLUE)
+block(740, 336, 156, 68, "Branch unit", ["compare · target", "link = pc + 4"], stroke=BLUE)
 wire([(716, 289), (738, 289)], BLUE)
 wire([(716, 370), (738, 370)], BLUE)
 wire([(840, 289), (920, 289)], BLUE)
+wire([(896, 392), (920, 392)], BLUE)                             # link (JAL/JALR rd)
+
+wire([(716, 326), (920, 326)], BLUE, sw=1.5)                     # store data
+text(847, 322, "store data", 9, fill=BLUE)
 
 block(740, 575, 100, 54, "ALU", ["pipe B"], stroke=GREEN)
 wire([(716, 602), (738, 602)], GREEN)
@@ -203,6 +220,7 @@ wire([(896, 356), (908, 356), (908, 206), (60, 206), (60, 385), (85, 385)], ORAN
 wire([(380, 206), (380, 250)], ORANGE, dash="5 4", sw=1.6)
 text(386, 238, "flush", 10, "bold", ORANGE)
 text(420, 224, "redirect: taken branch / jump target", 10, "bold", ORANGE)
+text(420, 238, "(static predict-not-taken)", 9.5, fill=ORANGE)
 
 # kill younger pipe-B partner
 wire([(888, 404), (888, 560), (920, 560)], ORANGE, dash="5 4", sw=1.6)
@@ -222,7 +240,7 @@ wire([(938, 602), (964, 602)], GREEN)
 wire([(1126, 602), (1152, 602)], GREEN)
 
 # ------------------------------------------------------------------ WB
-block(1198, 262, 182, 80, "Write-back", ["regfile write port 0", "retire in program order"], stroke=BLUE)
+block(1198, 262, 182, 80, "Write-back", ["regfile write port 0", "ECALL / EBREAK → halt"], stroke=BLUE)
 wire([(1170, 302), (1196, 302)], BLUE)
 block(1198, 575, 182, 54, "Write-back", ["regfile write port 1"], stroke=GREEN)
 wire([(1170, 602), (1196, 602)], GREEN)
@@ -248,7 +266,7 @@ text(1062, 462, "from both pipes", 10, fill=PURPLE, anchor="middle")
 # ------------------------------------------------------------------ legend
 LY = 806
 items = [("line", BLUE, "Pipe A"), ("line", GREEN, "Pipe B"), ("line", PURPLE, "Forwarding"),
-         ("dash", ORANGE, "Control: redirect, flush, kill, swap, issue count"),
+         ("dash", ORANGE, "Control: redirect, flush, kill, swap, load-use, next-PC select"),
          ("bar", BAR, "Pipeline register"), ("box", GRAY, "Outside the core")]
 x = 40
 for kind, c, label in items:
